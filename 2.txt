@@ -1,0 +1,194 @@
+========================================================================
+  ASSIGNMENT 2: WIRED/WIRELESS NETWORK, COMMANDS & SWITCH/ROUTER CONFIG
+========================================================================
+
+1. TOPOLOGY & DEVICE SETUP (CISCO PACKET TRACER)
+------------------------------------------------------------------------
+Part A Devices (Wired + Wireless LAN - 192.168.1.0/24):
+- End Devices  : 4 PCs (PC0, PC1, PC2, PC3)
+- Switch       : 1x 2960-24TT (Switch0)
+- Access Point : 1x AccessPoint-PT (AccessPoint0)
+
+Part B Devices (Router + Second LAN + Switch Port Assignment - 192.168.2.0/24):
+- Router       : 1x 1941 Router (Router0)
+- Switch       : 1x 2960-24TT (Switch1)
+- End Devices  : 2 PCs (PC4, PC5)
+
+Step 1: Install Wireless NICs on PC2 & PC3
+- Click PC2 -> Physical tab -> Turn Power OFF -> Drag out wired NIC
+  (PT-HOST-NM-1CFE) -> Drag in wireless NIC (WMP300N) -> Turn Power ON.
+- Repeat for PC3.
+
+Step 2: Configure AccessPoint0
+- Click AccessPoint0 -> Config tab -> Port 1:
+  * SSID            : LabWiFi
+  * Authentication  : WPA2-PSK
+  * PSK Pass Phrase : cisco1234
+- On PC2 & PC3 -> Desktop -> PC Wireless -> Connect -> Refresh ->
+  Select "LabWiFi" -> Connect -> Enter "cisco1234" -> Connect.
+
+Step 3: Cabling (Copper Straight-Through Cables)
+- PC0 (Fa0)       <---> Switch0 (Fa0/1)
+- PC1 (Fa0)       <---> Switch0 (Fa0/2)
+- AccessPoint0    <---> Switch0 (Fa0/3)
+- Switch0 (Gig0/1)<---> Router0 (Gig0/0)
+- Switch1 (Gig0/1)<---> Router0 (Gig0/1)
+- PC4 (Fa0)       <---> Switch1 (Fa0/1)
+- PC5 (Fa0)       <---> Switch1 (Fa0/2)
+
+
+2. IP ADDRESSING TABLE & WHY EACH IP WAS CHOSEN
+------------------------------------------------------------------------
+Device        | IPv4 Address  | Subnet Mask   | Default Gateway | Role / Rationale
+--------------|---------------|---------------|-----------------|------------------
+Router0 Gig0/0| 192.168.1.1   | 255.255.255.0 | N/A             | First usable IP of LAN 1 (Gateway)
+PC0 (Wired)   | 192.168.1.10  | 255.255.255.0 | 192.168.1.1     | Wired host in LAN 1
+PC1 (Wired)   | 192.168.1.20  | 255.255.255.0 | 192.168.1.1     | Wired host in LAN 1
+PC2 (Wireless)| 192.168.1.30  | 255.255.255.0 | 192.168.1.1     | Wireless host in same LAN 1
+PC3 (Wireless)| 192.168.1.40  | 255.255.255.0 | 192.168.1.1     | Wireless host in same LAN 1
+--------------|---------------|---------------|-----------------|------------------
+Router0 Gig0/1| 192.168.2.1   | 255.255.255.0 | N/A             | First usable IP of LAN 2 (Gateway)
+Switch1 VLAN 1| 192.168.2.2   | 255.255.255.0 | N/A             | Switch management IP in LAN 2
+PC4 (VLAN 10) | 192.168.2.10  | 255.255.255.0 | 192.168.2.1     | Host assigned to VLAN 10
+PC5 (VLAN 20) | 192.168.2.20  | 255.255.255.0 | 192.168.2.1     | Host assigned to VLAN 20
+
+Why These Specific IPs?
+1. Two Distinct Subnets (192.168.1.0/24 vs 192.168.2.0/24):
+   - A Router connects DIFFERENT networks. GigabitEthernet0/0 and
+     GigabitEthernet0/1 on Router0 must belong to separate subnets, or
+     Cisco IOS will reject the configuration as overlapping.
+2. Wired + Wireless in the Same Subnet (192.168.1.x):
+   - AccessPoint0 acts as a Layer 2 bridge extending Switch0 wirelessly,
+     so PC0-PC3 all share 192.168.1.0/24 and can ping each other directly.
+3. .1 for Router Gateways & .2 for Switch Management:
+   - By convention, .1 (192.168.1.1 and 192.168.2.1) is reserved for the
+     Default Gateway, .2 (192.168.2.2) is assigned to Switch1's virtual
+     management interface (SVI), and .10/.20/.30/.40 are assigned to PCs.
+
+
+3. ROUTER0 CLI CONFIGURATION + COMMAND EXPLANATION
+------------------------------------------------------------------------
+Router> enable
+  -> Enters Privileged EXEC mode (#) to allow administrative changes.
+Router# configure terminal
+  -> Enters Global Configuration mode ((config)#) to modify device settings.
+Router(config)# hostname R0
+  -> Renames the router prompt to R0 so you don't confuse it with switches.
+
+R0(config)# interface gigabitEthernet 0/0
+  -> Selects physical port Gig0/0 wired to Switch0 (LAN 1).
+R0(config-if)# ip address 192.168.1.1 255.255.255.0
+  -> Assigns the Default Gateway IP for all wired and wireless PCs in LAN 1.
+R0(config-if)# no shutdown
+  -> Powers ON the router port (Cisco router ports start OFF by default).
+R0(config-if)# exit
+  -> Steps back to Global Configuration mode.
+
+R0(config)# interface gigabitEthernet 0/1
+  -> Selects physical port Gig0/1 wired to Switch1 (LAN 2).
+R0(config-if)# ip address 192.168.2.1 255.255.255.0
+  -> Assigns the Default Gateway IP for LAN 2.
+R0(config-if)# no shutdown
+  -> Powers ON Gig0/1 so the link triangles turn green.
+R0(config-if)# exit
+  -> Steps back to Global Configuration mode.
+
+R0(config)# exit
+  -> Returns to Privileged EXEC mode (R0#).
+R0# write memory
+  -> Saves running-config (RAM) to startup-config (NVRAM) permanently.
+
+
+4. SWITCH1 CLI CONFIGURATION (PORT ASSIGNMENT) + COMMAND EXPLANATION
+------------------------------------------------------------------------
+Switch> enable
+  -> Enters Privileged EXEC mode (#).
+Switch# configure terminal
+  -> Enters Global Configuration mode ((config)#).
+Switch(config)# hostname S1
+  -> Renames the switch prompt to S1.
+
+S1(config)# vlan 10
+  -> Creates a new Virtual LAN with ID 10 in the switch VLAN database.
+S1(config-vlan)# name DEPT_A
+  -> Gives VLAN 10 a human-readable label ("DEPT_A").
+S1(config-vlan)# exit
+  -> Returns to Global Configuration mode.
+
+S1(config)# vlan 20
+  -> Creates a second Virtual LAN with ID 20.
+S1(config-vlan)# name DEPT_B
+  -> Gives VLAN 20 a human-readable label ("DEPT_B").
+S1(config-vlan)# exit
+  -> Returns to Global Configuration mode.
+
+S1(config)# interface fastEthernet 0/1
+  -> Selects switch port Fa0/1 (where PC4 is plugged in).
+S1(config-if)# switchport mode access
+  -> Forces port Fa0/1 to operate as a single-VLAN end-device access port
+     (rather than a multi-VLAN trunk port).
+S1(config-if)# switchport access vlan 10
+  -> Assigns port Fa0/1 (and therefore PC4) exclusively to VLAN 10.
+S1(config-if)# exit
+  -> Steps back to Global Configuration mode.
+
+S1(config)# interface fastEthernet 0/2
+  -> Selects switch port Fa0/2 (where PC5 is plugged in).
+S1(config-if)# switchport mode access
+  -> Sets port Fa0/2 as an end-device access port.
+S1(config-if)# switchport access vlan 20
+  -> Assigns port Fa0/2 (and therefore PC5) exclusively to VLAN 20.
+     (PC4 and PC5 are now isolated at Layer 2 because they are in different VLANs).
+S1(config-if)# exit
+  -> Steps back to Global Configuration mode.
+
+S1(config)# interface vlan 1
+  -> Selects the built-in default VLAN 1 Switch Virtual Interface (SVI).
+     (Note: VLAN 1 already exists by default on all Cisco switches; you do
+     not create it with "vlan 1"—you only enter its interface to give the
+     switch an IP address for remote management/pinging).
+S1(config-if)# ip address 192.168.2.2 255.255.255.0
+  -> Gives Switch1 its own management IPv4 address on the 192.168.2.0/24 LAN.
+S1(config-if)# no shutdown
+  -> Activates the VLAN 1 virtual management interface.
+S1(config-if)# exit
+  -> Steps back to Global Configuration mode.
+
+S1(config)# exit
+  -> Returns to Privileged EXEC mode (S1#).
+S1# write memory
+  -> Saves the switch configuration permanently to NVRAM.
+
+
+5. VERIFICATION & HANDS-ON NETWORK COMMANDS
+------------------------------------------------------------------------
+A. Packet Tracer Verification Commands:
+- On R0# : show ip interface brief   (Verify Gig0/0 & Gig0/1 are up/up)
+- On R0# : show ip route             (Verify 192.168.1.0 & 192.168.2.0 routes)
+- On S1# : show vlan brief           (Verify Fa0/1 in VLAN 10, Fa0/2 in VLAN 20)
+- On PC0 : ping 192.168.1.30         (Wired to Wireless ping -> Succeeds)
+- On PC0 : ping 192.168.2.1          (Cross-router gateway ping -> Succeeds)
+- On PC4 : ping 192.168.2.20         (VLAN 10 to VLAN 20 ping -> Fails/Isolated)
+
+B. Hands-On CLI Commands (Run in PC Command Prompt / OS Terminal):
+1. ipconfig /all (Windows) / ifconfig (Linux)
+   -> Displays IPv4 address, Subnet Mask, Default Gateway, and MAC address.
+2. ping <ip>
+   -> Sends ICMP Echo Requests to verify reachability and measure RTT latency.
+3. arp -a
+   -> Displays the ARP cache mapping known IPv4 addresses to physical MACs.
+4. tracert <ip> (Windows) / traceroute <ip> (Linux)
+   -> Lists every Layer 3 router hop between source and destination.
+5. netstat -an
+   -> Shows active TCP/UDP connections and listening ports on the host.
+6. pathping <ip> (Windows Terminal)
+   -> Combines ping and tracert to show packet loss and delay at each hop.
+7. nbtstat -n (Windows Terminal)
+   -> Displays local NetBIOS over TCP/IP name registrations.
+8. nslookup <domain> (OS Terminal)
+   -> Queries DNS servers to resolve a domain name (e.g., google.com) to an IP.
+9. route print (Windows) / route -n (Linux)
+   -> Displays the local host's IP routing table and default gateway metric.
+10. nmap <ip> (OS Terminal)
+   -> Scans target host for open ports, running services, and OS details.
+========================================================================
