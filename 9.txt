@@ -1,0 +1,166 @@
+========================================================================
+   CISCO PACKET TRACER: DYNAMIC ROUTING DEPLOYMENT VIA RIP (RIPv2)
+========================================================================
+
+1. TOPOLOGY OVERVIEW (3-ROUTER CHAIN)
+------------------------------------------------------------------------
+- End Devices : 6 PCs (PC0, PC1, PC2, PC3, PC4, PC5)
+- Switches    : 3 Switches (Switch0, Switch1, Switch2)
+- Routers     : 3 Routers (Router-PT: Router0, Router1, Router2)
+
+Cabling Connections:
+[Straight-Through Cables]
+- PC0 (Fa0)       <---> Switch0 (Fa0/1)
+- PC1 (Fa0)       <---> Switch0 (Fa1/1 or Fa0/2)
+- Switch0 (Fa2/1) <---> Router0 (Fa0/0)
+
+- PC2 (Fa0)       <---> Switch1 (Fa0/1)
+- PC3 (Fa0)       <---> Switch1 (Fa1/1 or Fa0/2)
+- Switch1 (Fa2/1) <---> Router1 (Fa0/0)
+
+- PC4 (Fa0)       <---> Switch2 (Fa0/1)
+- PC5 (Fa0)       <---> Switch2 (Fa1/1 or Fa0/2)
+- Switch2 (Fa2/1) <---> Router2 (Fa0/0)
+
+[Serial DCE Cables - Red Lightning Bolt]
+- Router0 (Se2/0) [Clock] <---> Router1 (Se2/0)
+- Router1 (Se3/0) [Clock] <---> Router2 (Se2/0)
+
+
+2. PC IP ADDRESSING TABLE (Desktop -> IP Configuration -> Static)
+------------------------------------------------------------------------
+Device | IPv4 Address  | Subnet Mask   | Default Gateway
+-------|---------------|---------------|----------------
+PC0    | 192.168.1.10  | 255.255.255.0 | 192.168.1.1
+PC1    | 192.168.1.20  | 255.255.255.0 | 192.168.1.1
+PC2    | 192.168.2.10  | 255.255.255.0 | 192.168.2.1
+PC3    | 192.168.2.20  | 255.255.255.0 | 192.168.2.1
+PC4    | 192.168.3.10  | 255.255.255.0 | 192.168.3.1
+PC5    | 192.168.3.20  | 255.255.255.0 | 192.168.3.1
+
+
+3. ROUTER CLI CONFIGURATION COMMANDS
+------------------------------------------------------------------------
+(Note: Type 'no' if prompted for initial configuration dialog)
+
+--- A. ROUTER 0 (Left Router) ---
+Router> enable
+Router# configure terminal
+Router(config)# hostname R0
+
+! Configure LAN 1 Interface
+R0(config)# interface fastEthernet 0/0
+R0(config-if)# ip address 192.168.1.1 255.255.255.0
+R0(config-if)# no shutdown
+R0(config-if)# exit
+
+! Configure Serial Link 1 to R1
+R0(config)# interface serial 2/0
+R0(config-if)# ip address 10.0.0.1 255.255.255.252
+R0(config-if)# clock rate 64000
+R0(config-if)# no shutdown
+R0(config-if)# exit
+
+! Enable RIPv2 (Advertise directly connected networks only)
+R0(config)# router rip
+R0(config-router)# version 2
+R0(config-router)# network 192.168.1.0
+R0(config-router)# network 10.0.0.0
+R0(config-router)# no auto-summary
+R0(config-router)# end
+R0# write memory
+
+
+--- B. ROUTER 1 (Middle Router) ---
+Router> enable
+Router# configure terminal
+Router(config)# hostname R1
+
+! Configure LAN 2 Interface
+R1(config)# interface fastEthernet 0/0
+R1(config-if)# ip address 192.168.2.1 255.255.255.0
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+! Configure Serial Link 1 from R0
+R1(config)# interface serial 2/0
+R1(config-if)# ip address 10.0.0.2 255.255.255.252
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+! Configure Serial Link 2 to R2
+R1(config)# interface serial 3/0
+R1(config-if)# ip address 10.0.0.5 255.255.255.252
+R1(config-if)# clock rate 64000
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+! Enable RIPv2 (10.0.0.0 covers both 10.0.0.0/30 and 10.0.0.4/30)
+R1(config)# router rip
+R1(config-router)# version 2
+R1(config-router)# network 192.168.2.0
+R1(config-router)# network 10.0.0.0
+R1(config-router)# no auto-summary
+R1(config-router)# end
+R1# write memory
+
+
+--- C. ROUTER 2 (Right Router) ---
+Router> enable
+Router# configure terminal
+Router(config)# hostname R2
+
+! Configure LAN 3 Interface
+R2(config)# interface fastEthernet 0/0
+R2(config-if)# ip address 192.168.3.1 255.255.255.0
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+! Configure Serial Link 2 from R1
+R2(config)# interface serial 2/0
+R2(config-if)# ip address 10.0.0.6 255.255.255.252
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+! Enable RIPv2
+R2(config)# router rip
+R2(config-router)# version 2
+R2(config-router)# network 192.168.3.0
+R2(config-router)# network 10.0.0.0
+R2(config-router)# no auto-summary
+R2(config-router)# end
+R2# write memory
+
+
+4. VERIFICATION & TESTING
+------------------------------------------------------------------------
+1. Check Interfaces (on any Router):
+   R0# show ip interface brief
+   -> Confirm all configured ports show Status: "up" and Protocol: "up".
+
+2. Check RIP Routing Table (on R0):
+   R0# show ip route
+   -> Look for 'R' routes confirming dynamic learning:
+      R 192.168.2.0/24 [120/1] via 10.0.0.2, Serial2/0
+      R 192.168.3.0/24 [120/2] via 10.0.0.2, Serial2/0
+
+3. Check RIP Configuration:
+   R0# show ip protocols
+   -> Confirms RIP version 2, advertised networks, and AD = 120.
+
+4. End-to-End Connectivity Test (on PC0 Command Prompt):
+   C:\> ping 192.168.3.10
+   C:\> tracert 192.168.3.10
+   (Note: First ping packet may time out for ARP; run twice for 4/4 replies)
+
+
+5. KEY VIVA NOTES
+------------------------------------------------------------------------
+- Protocol Type           : Distance Vector Routing Protocol
+- Metric                  : Hop Count (Maximum 15 hops; 16 = unreachable)
+- Administrative Distance : 120
+- Update Timer            : Broadcasts/Multicasts routing table every 30s
+- RIPv1 vs RIPv2          : RIPv1 is classful (broadcasts to 255.255.255.255);
+                            RIPv2 is classless, supports VLSM, and multicasts
+                            to 224.0.0.9.
+========================================================================
