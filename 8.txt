@@ -1,0 +1,253 @@
+================================================================================
+CISCO PACKET TRACER LAB GUIDE: SINGLE-AREA OSPFv2 (3-ROUTER TRIANGLE TOPOLOGY)
+================================================================================
+
+1. TOPOLOGY OVERVIEW & IP ADDRESSING PLAN
+--------------------------------------------------------------------------------
+Devices Required:
+- 3 x Cisco 2911 Routers (R0, R1, R2) -> Chosen because 2911 has 3 built-in 
+  GigabitEthernet ports (Gig0/0, Gig0/1, Gig0/2), requiring no extra modules.
+- 2 x PCs (PC0, PC1)
+- 5 x Copper Cross-Over Cables (or Automatically Choose Connection Type)
+
+Why Separate Subnets Are Used:
+Every interface on a router connects to a separate broadcast domain and must 
+belong to a distinct IP subnet:
+- LAN 1 (PC0 <-> R0): 192.168.1.0/24  (Mask: 255.255.255.0)
+- LAN 2 (PC1 <-> R2): 192.168.2.0/24  (Mask: 255.255.255.0)
+- Link R0 <-> R1:     10.0.0.0/30     (Mask: 255.255.255.252 | Usable: .1, .2)
+- Link R1 <-> R2:     10.0.0.4/30     (Mask: 255.255.255.252 | Usable: .5, .6)
+- Link R0 <-> R2:     10.0.0.8/30     (Mask: 255.255.255.252 | Usable: .9, .10)
+
+Device Interface Table:
++--------+---------------------+---------------+-----------------+-------------+
+| Device | Interface           | IPv4 Address  | Subnet Mask     | Gateway     |
++--------+---------------------+---------------+-----------------+-------------+
+| PC0    | FastEthernet0       | 192.168.1.10  | 255.255.255.0   | 192.168.1.1 |
+| R0     | GigabitEthernet0/0  | 192.168.1.1   | 255.255.255.0   | N/A         |
+| R0     | GigabitEthernet0/1  | 10.0.0.1      | 255.255.255.252 | N/A         |
+| R0     | GigabitEthernet0/2  | 10.0.0.9      | 255.255.255.252 | N/A         |
+| R1     | GigabitEthernet0/1  | 10.0.0.2      | 255.255.255.252 | N/A         |
+| R1     | GigabitEthernet0/2  | 10.0.0.5      | 255.255.255.252 | N/A         |
+| R2     | GigabitEthernet0/0  | 192.168.2.1   | 255.255.255.0   | N/A         |
+| R2     | GigabitEthernet0/2  | 10.0.0.6      | 255.255.255.252 | N/A         |
+| R2     | GigabitEthernet0/1  | 10.0.0.10     | 255.255.255.252 | N/A         |
+| PC1    | FastEthernet0       | 192.168.2.10  | 255.255.255.0   | 192.168.2.1 |
++--------+---------------------+---------------+-----------------+-------------+
+
+
+2. STEP-BY-STEP CONFIGURATION INSTRUCTIONS
+--------------------------------------------------------------------------------
+
+STEP 1: Physical Wiring
+1. Drag 3 x 2911 Routers (R0, R1, R2) and 2 x PCs (PC0, PC1) into the workspace.
+2. Connect the cables accurately:
+   - PC0 (FastEthernet0) <---> R0 (GigabitEthernet0/0)
+   - R0 (GigabitEthernet0/1) <---> R1 (GigabitEthernet0/1)
+   - R1 (GigabitEthernet0/2) <---> R2 (GigabitEthernet0/2)
+   - R0 (GigabitEthernet0/2) <---> R2 (GigabitEthernet0/1)
+   - R2 (FastEthernet0) <---> PC1 (FastEthernet0)
+
+STEP 2: End-Device IP Configuration
+1. Click PC0 -> Desktop -> IP Configuration -> Static:
+   - IPv4 Address: 192.168.1.10
+   - Subnet Mask:  255.255.255.0
+   - Gateway:      192.168.1.1
+2. Click PC1 -> Desktop -> IP Configuration -> Static:
+   - IPv4 Address: 192.168.2.10
+   - Subnet Mask:  255.255.255.0
+   - Gateway:      192.168.2.1
+
+STEP 3: Configure Router R0 (CLI)
+Type 'no' if prompted by the initial configuration dialog, then enter:
+
+enable
+configure terminal
+hostname R0
+
+interface gigabitEthernet 0/0
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+
+interface gigabitEthernet 0/1
+ ip address 10.0.0.1 255.255.255.252
+ no shutdown
+ exit
+
+interface gigabitEthernet 0/2
+ ip address 10.0.0.9 255.255.255.252
+ no shutdown
+ exit
+
+router ospf 1
+ router-id 1.1.1.1
+ network 192.168.1.0 0.0.0.255 area 0
+ network 10.0.0.0 0.0.0.3 area 0
+ network 10.0.0.8 0.0.0.3 area 0
+ end
+write memory
+
+STEP 4: Configure Router R1 (CLI)
+Type 'no' if prompted by the initial configuration dialog, then enter:
+
+enable
+configure terminal
+hostname R1
+
+interface gigabitEthernet 0/1
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+ exit
+
+interface gigabitEthernet 0/2
+ ip address 10.0.0.5 255.255.255.252
+ no shutdown
+ exit
+
+router ospf 1
+ router-id 2.2.2.2
+ network 10.0.0.0 0.0.0.3 area 0
+ network 10.0.0.4 0.0.0.3 area 0
+ end
+write memory
+
+STEP 5: Configure Router R2 (CLI)
+Type 'no' if prompted by the initial configuration dialog, then enter:
+
+enable
+configure terminal
+hostname R2
+
+interface gigabitEthernet 0/0
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+ exit
+
+interface gigabitEthernet 0/2
+ ip address 10.0.0.6 255.255.255.252
+ no shutdown
+ exit
+
+interface gigabitEthernet 0/1
+ ip address 10.0.0.10 255.255.255.252
+ no shutdown
+ exit
+
+router ospf 1
+ router-id 3.3.3.3
+ network 192.168.2.0 0.0.0.255 area 0
+ network 10.0.0.4 0.0.0.3 area 0
+ network 10.0.0.8 0.0.0.3 area 0
+ end
+write memory
+
+
+3. EXPLANATION OF EVERY CISCO IOS COMMAND USED
+--------------------------------------------------------------------------------
+
+A. Privilege & Global Configuration Commands:
+- enable
+  Moves from User EXEC mode (Router>) to Privileged EXEC mode (Router#), 
+  unlocking configuration and diagnostic commands.
+
+- configure terminal
+  Enters Global Configuration mode (Router(config)#), allowing changes that 
+  affect the entire router.
+
+- hostname <name>
+  Assigns a unique name (R0, R1, R2) to the router for clear identification in 
+  the CLI prompt and neighbor logs.
+
+B. Interface Configuration Commands:
+- interface gigabitEthernet <slot/port>
+  Enters Interface Configuration mode (Router(config-if)#) for the specified 
+  physical port.
+
+- ip address <ip> <subnet-mask>
+  Assigns an IPv4 address and subnet mask to the interface so it can send and 
+  receive IP packets on that network.
+
+- no shutdown
+  Administratively enables the port (by default, Cisco router interfaces are 
+  shut down). Once the remote side is also enabled, Status and Protocol both 
+  become 'up'.
+
+- exit
+  Steps back one level from Interface Configuration mode to Global 
+  Configuration mode.
+
+C. OSPFv2 Routing Configuration Commands:
+- router ospf <process-id>
+  Starts the OSPFv2 routing process (here Process ID 1) and enters Router 
+  Configuration mode (Router(config-router)#). The Process ID is locally 
+  significant and does not need to match across routers (though using 1 on all 
+  is standard practice).
+
+- router-id <x.x.x.x>
+  Manually assigns a unique 32-bit identifier (formatted like an IPv4 address, 
+  e.g., 1.1.1.1) that OSPF uses to uniquely identify this router in Link-State 
+  Advertisements (LSAs) and neighbor tables.
+
+- network <network-id> <wildcard-mask> area <area-id>
+  Instructs OSPF to:
+  1. Enable OSPF Hello packets on any local interface whose IP falls inside the 
+     specified network/wildcard range.
+  2. Advertise that network to neighboring OSPF routers.
+  - Wildcard Mask Calculation: Subtract the subnet mask from 255.255.255.255.
+    * For /24 (255.255.255.0):   255.255.255.255 - 255.255.255.0   = 0.0.0.255
+    * For /30 (255.255.255.252): 255.255.255.255 - 255.255.255.252 = 0.0.0.3
+  - area 0: Places all networks into the backbone area (Area 0), which is 
+    mandatory for single-area OSPF deployments.
+
+D. Saving & Verification Commands:
+- end
+  Exits directly from any configuration sub-mode back to Privileged EXEC mode.
+
+- write memory
+  Saves the active running-config in RAM to startup-config in NVRAM so settings 
+  are not lost if the router reloads.
+
+- show ip interface brief
+  Displays a concise summary of all interfaces, their IP addresses, Layer 1 
+  Status (up/down), and Layer 2 Protocol state (up/down).
+  * Note: 'up / down' means 'no shutdown' was applied locally, but the cable or 
+    remote router interface at the other end is still down.
+
+- show ip ospf neighbor
+  Lists all adjacent OSPF routers. A healthy adjacency reaches the 'FULL' 
+  state, proving Link-State Databases (LSDB) are synchronized.
+
+- show ip route ospf
+  Displays only the routes dynamically learned via OSPF (marked with code 'O', 
+  Administrative Distance 110, and cumulative cost metric).
+
+
+4. VERIFICATION & LIVE FAILOVER DEMONSTRATION (FOR VIVA / EXAM)
+--------------------------------------------------------------------------------
+1. Check Neighbor Adjacency on R0:
+   R0# show ip ospf neighbor
+   -> Expected: Neighbors 2.2.2.2 (R1) and 3.3.3.3 (R2) both show state 'FULL'.
+
+2. Check Dynamic Routing Table on R0:
+   R0# show ip route ospf
+   -> Expected: 'O 192.168.2.0/24 [110/2] via 10.0.0.10, GigabitEthernet0/2'
+      (OSPF automatically selects the direct 1-hop path to R2 because its total 
+      cost [2] is lower than going via R1 [3]).
+
+3. Test End-to-End Connectivity from PC0:
+   PC0> ping 192.168.2.10
+   PC0> tracert 192.168.2.10
+   -> Expected path: 192.168.1.1 -> 10.0.0.10 -> 192.168.2.10.
+
+4. Demonstrate Dynamic Failover (Optional Bonus):
+   Simulate a broken direct link between R0 and R2:
+   R0# configure terminal
+   R0(config)# interface gigabitEthernet 0/2
+   R0(config-if)# shutdown
+   
+   Wait ~10-40 seconds (OSPF Dead Interval) and run tracert again on PC0:
+   PC0> tracert 192.168.2.10
+   -> Expected path: 192.168.1.1 -> 10.0.0.2 (R1) -> 10.0.0.6 (R2) -> 192.168.2.10.
+   OSPF dynamically reroutes traffic around the triangle without manual changes!
+================================================================================
